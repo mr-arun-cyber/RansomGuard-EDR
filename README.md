@@ -79,6 +79,14 @@ Screenshots of the live SOC dashboard, captured from the 5-tab TUI:
 
 ![Audit & Live Logs](docs/screenshots/05-audit-logs.png)
 
+**HTML Security Incident Report — MITRE ATT&CK mapped browser view**
+
+![HTML Report](docs/screenshots/06-html-report.png)
+
+**Attack Simulator — simulated ransomware CLI output**
+
+![Attack Simulation](docs/screenshots/07-attack-simulation.png)
+
 ---
 
 ## Key Features
@@ -152,6 +160,19 @@ can be disabled with `--no-ai`.
   ATT&CK technique mapping.
 - **Graceful shutdown:** `SIGINT`/`SIGTERM` drain queues, flush findings, and
   export incident reports.
+
+### 7. Reporting & Forensics
+
+- **Multi-format incident reports.** On graceful shutdown the engine writes a
+  Simple (TXT), JSON, and Interactive HTML report into `reports/`
+  (`RG-<case_id>.{txt,json,html}`), plus the tamper-evident `findings.jsonl`
+  stream with a SHA-256 hash chain.
+- **Interactive HTML report.** Open `reports/RG-<case_id>.html` in any browser
+  to review the incident with MITRE ATT&CK technique mapping rendered as a
+  visual timeline (T1486 Data Encrypted for Impact, T1490 Inhibit System
+  Recovery, T1041 Exfiltration, …).
+- **Bilingual output.** Reports can be generated in formal English or Tanglish
+  via `--lang`.
 
 ---
 
@@ -291,7 +312,16 @@ sudo ./run.sh protect --dir /home/user/Documents
 ./run.sh evaluate
 
 # Simulated ransomware attack (runs as the invoking user)
+# Attack types (--type): rapid | entropy | extension | mixed | normal | all
 ./run.sh attack --type mixed --dir /tmp/ransom_test
+
+# Individual behaviours:
+#   rapid      - burst of many files renamed to .encrypted in seconds
+#   entropy    - high-entropy payloads hidden inside .doc/.pdf/.xlsx names
+#   extension  - known ransomware extensions (.locked, .crypt, .wallet, …)
+#   mixed      - realistic multi-vector attack (all of the above)
+#   normal     - benign user activity (should NOT trigger the EDR)
+#   all        - run every scenario back-to-back for a full evaluation
 
 # Classic single-screen TUI
 ./run.sh classic --dir /tmp/ransom_test
