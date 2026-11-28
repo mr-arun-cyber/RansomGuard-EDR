@@ -2,6 +2,7 @@
 """Reporting, incident generation and TUI dashboard for RansomGuard EDR."""
 from __future__ import annotations
 import os
+import platform
 import sys
 import time
 import json
