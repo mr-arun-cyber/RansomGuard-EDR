@@ -180,7 +180,11 @@ can be disabled with `--no-ai`.
 
 | Component | Role |
 |-----------|------|
-| `src/ransomguard/core.py` | Main engine: event handling, scoring, prevention, healing, timeline |
+| `src/ransomguard/core.py` | Facade / entry point (`main()`); re-exports the modules below |
+| `src/ransomguard/handler.py` | Main event handler (orchestrator): detection, prevention, healing, timeline |
+| `src/ransomguard/detection.py` | Detection engines: rate, entropy, process, write-burst, network, scoring |
+| `src/ransomguard/prevention.py` | Prevention engines: integrity, canary honeypots, file backup |
+| `src/ransomguard/healing.py` | Incident reports (text/JSON/HTML) + TUI dashboard |
 | `src/ransomguard/fanotify_guard.py` | Kernel write-prevention gate (`FAN_OPEN_PERM`) |
 | `src/ransomguard/backup.py` | Backup engine + self-healer (delta, dedup, LRU, trash) |
 | `src/ransomguard/ebpf_v2.py` | Python-side eBPF integration and fallback |
@@ -371,7 +375,11 @@ RansomGuard-EDR/
 ├── requirements.txt            # Python dependencies
 ├── .env.example                # Environment template (copy to .env)
 ├── src/ransomguard/
-│   ├── core.py                 # Main engine (detection, prevention, healing)
+│   ├── core.py                 # Facade + entry point (re-exports)
+│   ├── handler.py              # Main event handler (orchestrator)
+│   ├── detection.py            # Detection engines + scoring
+│   ├── prevention.py           # Integrity, canary, file backup
+│   ├── healing.py              # Incident reports + dashboard
 │   ├── fanotify_guard.py       # Kernel write gate (FAN_OPEN_PERM)
 │   ├── backup.py               # Backup engine + self-healer
 │   ├── tui.py                  # 5-tab SOC dashboard
