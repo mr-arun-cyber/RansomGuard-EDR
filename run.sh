@@ -8,15 +8,15 @@ if [ "$CMD" == "tui" ] || [ "$CMD" == "core" ]; then
     shift
     # Run with elevated privileges if available, or normal user
     if [ "$EUID" -eq 0 ]; then
-        PYTHONPATH=src python3 src/ransomguard/core.py --no-priv-drop "$@"
+        PYTHONPATH=src python3 -m ransomguard.core --no-priv-drop "$@"
     else
         echo "[INFO] Running as $(whoami). For kernel eBPF & hardware locks, consider: sudo ./run.sh tui"
-        PYTHONPATH=src python3 src/ransomguard/core.py --no-priv-drop "$@"
+        PYTHONPATH=src python3 -m ransomguard.core --no-priv-drop "$@"
     fi
 elif [ "$CMD" == "classic" ]; then
     echo "Starting RansomGuard EDR (Classic Single-Screen)..."
     shift
-    PYTHONPATH=src python3 src/ransomguard/core.py --classic-tui --no-priv-drop "$@"
+    PYTHONPATH=src python3 -m ransomguard.core --classic-tui --no-priv-drop "$@"
 elif [ "$CMD" == "evaluate" ]; then
     echo "Running Evaluation Suite (Fake Ransomware Decoy Test)..."
     shift
@@ -37,11 +37,11 @@ elif [ "$CMD" == "protect" ]; then
     echo "🛡️ Enabling PRODUCTION PREVENTION (CoW baseline + SIGSTOP-first + auto-heal)..."
     shift
     if [ "$EUID" -eq 0 ]; then
-        PYTHONPATH=src python3 src/ransomguard/core.py --protect --no-priv-drop "$@"
+        PYTHONPATH=src python3 -m ransomguard.core --protect --no-priv-drop "$@"
     else
         echo "[INFO] fanotify kernel-prevention needs root. Falling back to userland mode."
         echo "[INFO] For kernel-level CoW run: sudo ./run.sh protect"
-        PYTHONPATH=src python3 src/ransomguard/core.py --protect --no-priv-drop "$@"
+        PYTHONPATH=src python3 -m ransomguard.core --protect --no-priv-drop "$@"
     fi
 elif [ "$CMD" == "verify" ]; then
     echo "Running honest prevention verification suite..."

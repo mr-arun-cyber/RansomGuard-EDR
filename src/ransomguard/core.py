@@ -639,7 +639,6 @@ def main():
             console.print(f"  🌐 HTML Report:    [cyan]{html_path}[/cyan]")
         except Exception as exc:
             logger.warning("Report generation skipped due to: %s", exc)
-        console.print(f"  📄 HTML Report:    [cyan]{html_path}[/cyan]")
 
         stats = handler.get_stats()
         console.print(f"\n[bold]Session Summary:[/bold]")

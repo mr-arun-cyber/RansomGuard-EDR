@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Main event handler (orchestrator) for RansomGuard EDR."""
+from __future__ import annotations
 import os
 import sys
 import time
@@ -35,7 +36,6 @@ from ransomguard.fanotify_guard import FanotifyGuard
 from ransomguard.findings import Finding, FindingsWriter
 from ransomguard.config import load_config, apply_cli_overrides as _apply_cli
 
-from ransomguard.core import Config
 from ransomguard.detection import (
     AdaptiveRateDetector, EntropyAnalyzer, ProcessDetector, WriteBurstTracker,
     NetworkDetector, ScoringEngine, KNOWN_RANSOMWARE_EXTENSIONS, FILE_MAGIC_BYTES,

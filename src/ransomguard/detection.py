@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Detection engines for RansomGuard EDR."""
+from __future__ import annotations
 import os
 import sys
 import time
@@ -21,7 +22,6 @@ import psutil
 
 from watchdog.events import FileSystemEventHandler
 
-from ransomguard.core import Config
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # KNOWLEDGE BASE: Ransomware Extensions & File Magic Bytes

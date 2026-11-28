@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Reporting, incident generation and TUI dashboard for RansomGuard EDR."""
+from __future__ import annotations
 import os
 import sys
 import time
@@ -33,7 +34,6 @@ from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn
 
 from watchdog.events import FileSystemEventHandler
 
-from ransomguard.core import Config
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # REPORT GENERATION

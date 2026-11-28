@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prevention engines for RansomGuard EDR."""
+from __future__ import annotations
 import os
 import sys
 import time
@@ -13,7 +14,6 @@ from typing import Set, Tuple, List, Dict, Optional, Any
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ransomguard.core import Config
 
 class FileIntegrityMonitor:
     """
