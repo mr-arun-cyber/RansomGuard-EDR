@@ -11,6 +11,7 @@
 
 # ── File Monitoring ──────────────────────────────────────────────────────────
 watchdog>=3.0.0          # Inotify-based filesystem monitoring
+PyYAML>=6.0              # YAML config loading (config/defaults.yaml)
 
 # ── Process & Network Introspection ─────────────────────────────────────────
 psutil>=5.9.0            # Fallback when eBPF unavailable
