@@ -57,6 +57,8 @@ Two prevention modes are supported:
 
 ## Screenshots
 
+Screenshots of the live SOC dashboard, captured from the 5-tab TUI:
+
 **Cockpit — live system telemetry and threat radar**
 
 ![Cockpit](docs/screenshots/01-cockpit.png)
