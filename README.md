@@ -23,17 +23,18 @@ triage.
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Key Features](#key-features)
-3. [Architecture](#architecture)
-4. [Requirements](#requirements)
-5. [Installation](#installation)
-6. [Usage](#usage)
-7. [CLI Reference](#cli-reference)
-8. [Honest Limitations](#honest-limitations)
-9. [Project Structure](#project-structure)
-10. [Testing](#testing)
-11. [Responsible Use](#responsible-use)
-12. [License](#license)
+2. [Screenshots](#screenshots)
+3. [Key Features](#key-features)
+4. [Architecture](#architecture)
+5. [Requirements](#requirements)
+6. [Installation](#installation)
+7. [Usage](#usage)
+8. [CLI Reference](#cli-reference)
+9. [Honest Limitations](#honest-limitations)
+10. [Project Structure](#project-structure)
+11. [Testing](#testing)
+12. [Responsible Use](#responsible-use)
+13. [License](#license)
 
 ---
 
@@ -51,6 +52,30 @@ Two prevention modes are supported:
   write (see [Honest Limitations](#honest-limitations)).
 - **Kernel mode (root):** a recursive `fanotify` `FAN_OPEN_PERM` gate that denies
   suspicious opens *before* the write happens, providing true pre-write prevention.
+
+---
+
+## Screenshots
+
+**Cockpit — live system telemetry and threat radar**
+
+![Cockpit](docs/screenshots/01-cockpit.png)
+
+**Process & AI — process inventory with AI-assisted triage**
+
+![Process & AI](docs/screenshots/02-process-ai.png)
+
+**Ransom & Storage — entropy telemetry and self-healing status**
+
+![Ransom & Storage](docs/screenshots/03-ransom-storage.png)
+
+**Hardware Sentinel — connected peripherals and removable-media audit**
+
+![Hardware Sentinel](docs/screenshots/04-hardware-sentinel.png)
+
+**Audit & Live Logs — filesystem audit trail and engine log**
+
+![Audit & Live Logs](docs/screenshots/05-audit-logs.png)
 
 ---
 
