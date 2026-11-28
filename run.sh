@@ -59,6 +59,7 @@ else
     echo "  ./run.sh classic --dir /tmp/ransom_test   # Launch classic single-screen TUI"
     echo "  ./run.sh evaluate                         # Run automated decoy attack evaluation"
     echo "  ./run.sh attack --type rapid --dir ...    # Launch simulated ransomware encryption"
+    echo "  ./run.sh attack --type mixed --dir ... --delay 0.5   # Slow down attack (0.5s/file) for real-time EDR testing"
     echo "  ./run.sh protect --dir ...                # PRODUCTION prevention (fanotify CoW + auto-heal)"
     echo "  ./run.sh verify                           # Honest prevention test (grades the EDR)"
     echo ""

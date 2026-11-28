@@ -16,7 +16,7 @@ import argparse
 TARGET = "/tmp/ransom_test"
 
 
-def rapid_encrypt(target: str, count: int = 15):
+def rapid_encrypt(target: str, count: int = 15, delay: float = 0.1):
     """Rapid file encryption simulation - fastest trigger for EDR."""
     ts = int(time.time())
     print(f"[*] Simulating rapid encryption ({count} files in {target})...")
@@ -30,11 +30,11 @@ def rapid_encrypt(target: str, count: int = 15):
             print(f"  [+] Created encrypted artifact: {os.path.basename(fpath)}")
         except Exception as e:
             print(f"  [!] Write failed: {e}")
-        time.sleep(0.08)
+        time.sleep(delay)
     print("[+] Done. EDR should detect this within 2s.\n")
 
 
-def high_entropy(target: str, count: int = 10):
+def high_entropy(target: str, count: int = 10, delay: float = 0.1):
     """High-entropy files (stealth encryption inside normal .doc / .pdf names)."""
     ts = int(time.time())
     print(f"[*] Creating {count} high-entropy encrypted files without .encrypted extension...")
@@ -49,11 +49,11 @@ def high_entropy(target: str, count: int = 10):
             print(f"  [+] Encrypted content: {os.path.basename(fpath)} (Shannon entropy ~7.98/8.00)")
         except Exception as e:
             print(f"  [!] Write failed: {e}")
-        time.sleep(0.1)
+        time.sleep(delay)
     print("[+] Done. Shannon Entropy analyzer should flag and terminate this.\n")
 
 
-def ransomware_extensions(target: str):
+def ransomware_extensions(target: str, delay: float = 0.1):
     """Files with known ransomware extensions and encrypted payloads."""
     ts = int(time.time())
     exts = [".encrypted", ".locked", ".crypt", ".wallet", ".onion"]
@@ -69,11 +69,11 @@ def ransomware_extensions(target: str):
                 print(f"  [+] Created ransomware artifact: {os.path.basename(fpath)}")
             except Exception as e:
                 print(f"  [!] Write failed: {e}")
-            time.sleep(0.06)
+            time.sleep(delay)
     print("[+] Done. Extension matcher & fast-path sniper should flag these.\n")
 
 
-def mixed_attack(target: str):
+def mixed_attack(target: str, delay: float = 0.1):
     """Realistic ransomware simulation - all vectors combined."""
     ts = int(time.time())
     print("[*] Realistic multi-vector ransomware attack simulation...")
@@ -88,7 +88,7 @@ def mixed_attack(target: str):
             print(f"  [+] Mass encrypting: {os.path.basename(fpath)}")
         except Exception as e:
             print(f"  [!] Write failed: {e}")
-        time.sleep(0.05)
+        time.sleep(delay)
     print("[+] Mixed attack complete. All detection engines should fire.\n")
 
 
@@ -123,6 +123,9 @@ def main():
     parser.add_argument("--hold", type=float, default=8.0,
                         help="Keep the attacker process alive N seconds after writing "
                              "so the EDR has a live target to neutralize (0 = disable)")
+    parser.add_argument("--delay", "-D", type=float, default=0.1,
+                        help="Sleep N seconds between each encrypted file so the EDR "
+                             "has time to detect and neutralize mid-attack (default 0.1)")
     args = parser.parse_args()
 
     os.makedirs(args.dir, exist_ok=True)
@@ -139,23 +142,23 @@ def main():
     print(f"Target: {args.dir}\n")
 
     if args.type == "all":
-        rapid_encrypt(args.dir)
+        rapid_encrypt(args.dir, delay=args.delay)
         time.sleep(3)
-        high_entropy(args.dir)
+        high_entropy(args.dir, delay=args.delay)
         time.sleep(3)
-        ransomware_extensions(args.dir)
+        ransomware_extensions(args.dir, delay=args.delay)
         time.sleep(3)
-        mixed_attack(args.dir)
+        mixed_attack(args.dir, delay=args.delay)
         time.sleep(3)
         normal_activity(args.dir)
     elif args.type == "rapid":
-        rapid_encrypt(args.dir)
+        rapid_encrypt(args.dir, delay=args.delay)
     elif args.type == "entropy":
-        high_entropy(args.dir)
+        high_entropy(args.dir, delay=args.delay)
     elif args.type == "extension":
-        ransomware_extensions(args.dir)
+        ransomware_extensions(args.dir, delay=args.delay)
     elif args.type == "mixed":
-        mixed_attack(args.dir)
+        mixed_attack(args.dir, delay=args.delay)
     elif args.type == "normal":
         normal_activity(args.dir)
 
