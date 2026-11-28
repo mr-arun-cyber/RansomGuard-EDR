@@ -1,0 +1,232 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# RansomGuard EDR — Default Configuration
+# ──────────────────────────────────────────────────────────────────────────────
+# Copy this to ../config.yaml and customize.
+# Secrets go in ../.env (never committed).
+
+core:
+  monitor_dir: "."                  # Directory to monitor
+  scan_interval: 2.0               # Process scan interval (seconds)
+  daemon: false                    # Run as background daemon
+  log_level: INFO                  # DEBUG, INFO, WARNING, ERROR
+  event_queue_size: 5000           # Bounded ingest queue (inotify -> worker)
+  alert_history_max: 200           # Bounded in-memory alert ring
+  proc_cache_ttl: 1.0              # Reuse /proc scan snapshot for N seconds
+
+findings:
+  enabled: true                    # Emit tamper-evident JSONL findings
+  path: null                       # null -> <report_dir>/findings.jsonl
+  fsync_every: 50                  # fsync every N findings (crash durability)
+
+detection:
+  adaptive_rate: true              # Enable adaptive rate detection
+  rate_window: 10                  # Sliding window (seconds)
+  rate_threshold: 50               # File modifications per window
+  entropy_threshold: 6.3           # Shannon entropy threshold
+  entropy_sample_size: 4096        # Bytes to sample for entropy
+  integrity: true                  # File integrity monitoring (hash baseline)
+  signal_window_seconds: 8.0       # Scoring signals persist this long (aggregate)
+  known_extensions:
+    - .encrypted
+    - .locked
+    - .crypt
+    - .wallet
+    - .onion
+    - .dharma
+    - .locky
+    - .cry
+    - .cryptolocker
+    - .ezz
+
+scoring:
+  weights:
+    rate_burst: 25
+    high_entropy: 30
+    suspicious_process: 20
+    c2_connection: 25
+    known_extension: 65            # confirmed ransomware artifact → immediate alert
+    file_type_mismatch: 15
+    integrity_violation: 25
+  alert_levels:
+    critical: 85
+    medium: 60
+    low: 40
+
+prevention:
+  fast_path: true                # Freeze/kill on canary or ransomware-extension events
+                                 # from a dedicated responder (never behind the backlog)
+  async_heal: true               # Healing runs in its own thread; never gates prevention
+  scan_fallback: true            # Allow the responder to do one /proc sweep if the
+                                 # fanotify PID attribution has no candidate yet
+  queue_size: 512                # Bounded fast-path prevention queue
+  max_kill_tree: 24              # Refuse to freeze a tree larger than this
+                                 # (session/service roots) — collateral guard
+  max_suspects: 16               # Hard cap on PIDs acted on per incident
+
+fanotify_guard:
+  enabled: true                  # Kernel-level write prevention (requires root/CAP_SYS_ADMIN)
+  deny_on_confirmed: true        # Block syscalls from confirmed-malicious PIDs
+  # Whole-tree permission gate: FAN_OPEN_PERM on every directory. A process that
+  # opens more than rapid_open_threshold sensitive files in rapid_open_window
+  # seconds is DENIED at the syscall and frozen. True pre-write prevention.
+  tree_perm: false               # Enabled automatically by ./run.sh protect
+  rapid_open_threshold: 12       # Opens per PID inside the window before DENY
+  rapid_open_window: 2.0         # Sliding window (seconds) for the open counter
+  # Snapshot inside the permission handler is synchronous and stalls all
+  # openers. Startup CoW baseline already covers protected files, so keep
+  # this off unless you explicitly need per-open snapshots.
+  snapshot_on_open: false
+  max_protected_files: 500       # Cap on true-CoW protected sensitive files
+  protected_extensions:
+    - .pdf
+    - .doc
+    - .docx
+    - .xls
+    - .xlsx
+    - .ppt
+    - .pptx
+    - .txt
+    - .csv
+    - .md
+    - .json
+    - .xml
+    - .yml
+    - .yaml
+    - .config
+    - .cfg
+    - .ini
+    - .env
+    - .key
+    - .pem
+    - .sql
+    - .db
+    - .zip
+    - .tar
+    - .gz
+    - .tgz
+    - .7z
+    - .odt
+    - .ods
+    - .py
+    - .sh
+    - .rb
+    - .js
+    - .log
+    # Image / audio / video victim files — protected against mass encryption
+    - .jpg
+    - .jpeg
+    - .png
+    - .img
+    - .bmp
+    - .gif
+    - .webp
+    - .tiff
+    - .mp4
+    - .mp3
+    - .avi
+    - .mov
+    - .mkv
+    - .wav
+    - .flac
+    - .webm
+
+learning:
+  enabled: true                    # 24-hour learning mode
+  hours: 24                        # Baseline duration
+  force_threshold: false           # Force learning even after baseline
+
+whitelist:
+  enabled: true
+  allow_package_managers: true     # apt, pip, npm etc.
+  allow_paths:                     # Trusted binary paths
+    - /usr/bin/
+    - /bin/
+    - /usr/sbin/
+  verify_signatures: false         # SHA-256 signature verification
+
+privilege_drop:
+  enabled: true
+  drop_user: nobody
+  drop_uid: 65534
+  retained_caps:
+    - CAP_KILL          # Terminate root-owned ransomware
+    - CAP_SYS_PTRACE    # Process forensics / ptrace attach
+    - CAP_NET_ADMIN     # iptables blocking
+    - CAP_SYS_ADMIN     # fanotify, kernel interfaces
+    - CAP_NET_RAW       # AF_PACKET socket (DPI)
+
+backup:
+  enabled: true
+  storage_dir: /tmp/ransomguard_backups
+  max_storage_mb: 5000.0
+  compression:
+    enabled: true
+    method: zlib                   # zlib or lzma
+    level: 6
+  chunking:
+    enabled: false
+    chunk_size: 65536
+  dedup:
+    enabled: true
+  delta:
+    enabled: true
+    incremental: true
+    block_size: 65536
+  versions:
+    max_per_file: 5
+    max_age_days: 30
+  scheduling:
+    min_delay_seconds: 1.0
+    max_delay_seconds: 8.0
+    batch_size: 3
+    batch_interval_seconds: 2.0
+  io_nice: true
+  auto_cleanup_interval: 300
+  trash:
+    enabled: true
+    retention_days: 3
+  lru:
+    quota_mb: 5000.0
+    max_files: 100000
+    eviction_batch: 100
+  startup_scan: false
+  process_analysis: true
+  auto_heal: true                  # Zero-Trust Self-Healing after attack
+  attack_window_seconds: 60.0      # Healing window after attack trigger
+
+ebpf:
+  enabled: true
+  buffer_pages: 64                 # Perf buffer pages
+  capture_payload: true            # L7 payload sampling
+
+network:
+  dpi:
+    enabled: true
+    interface: ""                  # Auto-detect if empty
+    blocking: true
+  port_flow:
+    enabled: true
+    scan_interval: 5.0
+    auto_block: false
+
+credential_guard:
+  enabled: true
+  kill_on_breach: true
+
+ai_copilot:
+  enabled: true
+  model: gemma3:270m
+  url: http://localhost:11434/api/generate
+  temperature: 0.01
+  top_p: 0.1
+  top_k: 10
+  max_tokens: 256
+  repeat_penalty: 1.2
+  cache_size: 20
+  rate_limit_seconds: 10
+
+link_guard:
+  enabled: true
+  blocking: true
+  allow_tracking_pixels: false
+  allow_auto_downloads: false

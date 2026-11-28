@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# RansomGuard EDR v2.0 — Enterprise-Grade Dependencies
+# ═══════════════════════════════════════════════════════════════════════════════
+# Usage: pip install -r requirements.txt
+#
+# SYSTEM DEPENDENCIES (apt):
+#   sudo apt install -y bpfcc-tools linux-headers-$(uname -r) python3-bpfcc
+#   sudo apt install -y libcap-dev  # for python-prctl
+#
+# For eBPF fallback: all features work without bcc using /proc scanning.
+
+# ── File Monitoring ──────────────────────────────────────────────────────────
+watchdog>=3.0.0          # Inotify-based filesystem monitoring
+
+# ── Process & Network Introspection ─────────────────────────────────────────
+psutil>=5.9.0            # Fallback when eBPF unavailable
+
+# ── Terminal UI ─────────────────────────────────────────────────────────────
+rich>=13.0.0             # Rich terminal formatting, tables, panels, live display
+
+# ── eBPF Kernel Monitoring (REQUIRED for v2.0 performance) ──────────────────
+# bcc>=0.29.0            # BPF Compiler Collection (kernel-level monitoring)
+# Install via: apt install python3-bpfcc bpfcc-tools
+# OR via pip:  pip install bcc  (requires kernel headers)
+
+# ── Privilege Dropping ──────────────────────────────────────────────────────
+# python-prctl>=0.8      # Linux capabilities management (cap_effective masks)
+# Install via: apt install python3-prctl libcap-dev
+# OR via pip:  pip install python-prctl
+
+# ── AI Copilot ───────────────────────────────────────────────────────────────
+# Uses urllib (stdlib). Requires: Ollama running gemma3:270m:
+#   curl -fsSL https://ollama.com/install.sh | sh
+#   ollama run gemma3:270m
+
+# ── All other modules use Python stdlib only ────────────────────────────────

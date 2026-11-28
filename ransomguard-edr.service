@@ -1,0 +1,16 @@
+[Unit]
+Description=RansomGuard Enterprise EDR v4.0 Backend (eBPF)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/rg-loader
+Restart=on-failure
+RestartSec=5s
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=rg-loader
+Environment="RUST_LOG=info"
+
+[Install]
+WantedBy=multi-user.target

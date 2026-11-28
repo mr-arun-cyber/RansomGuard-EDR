@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+config.yaml
+
+# Runtime output (may contain local paths / test artifacts)
+*.log
+reports/
+_ransomguard_backups/
+ransomguard_backups/
+
+# Local dev leftovers / nested duplicate copy
+patch.py
+PROJECT/
+
+# Rust build artifacts
+ransomguard-rs/target/
+ransomguard-rs/**/target/
+
+# Canary decoys written into the monitored working directory (generated at runtime)
+.confidential_bank_accounts_2026.docx
+.dark_web_market_credentials.kdbx
+.passwords_master.xlsx
+.ssh_private_backup.tar.gz
+.wallet_seed_phrase.txt
+.tax_returns_2025_2026.pdf
+.notar.md
+
+# OS noise
+.DS_Store

@@ -1,0 +1,4 @@
+[package]
+name = "rg-ebpf-common"
+version = "4.0.0"
+edition = "2021"

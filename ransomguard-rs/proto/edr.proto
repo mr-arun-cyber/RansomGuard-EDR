@@ -1,0 +1,83 @@
+syntax = "proto3";
+package edr;
+
+service EdrService {
+    rpc GetStats (Empty) returns (StatsResponse);
+    rpc StreamAlerts (AlertStreamRequest) returns (stream Alert);
+    rpc RegisterEdrPid (PidRequest) returns (Empty);
+    rpc GetSslEvents (SslEventRequest) returns (stream SslEvent);
+    rpc KillProcess (KillRequest) returns (KillResponse);
+    rpc GetProcessTree (PidRequest) returns (ProcessTree);
+    rpc SetCanaryPaths (CanaryPaths) returns (Empty);
+}
+
+message Empty {}
+
+message StatsResponse {
+    uint64 events_total = 1;
+    map<string, uint64> per_type = 2;
+    double uptime_seconds = 3;
+    uint32 edr_pid = 4;
+    bool ebpf_loaded = 5;
+    repeated string active_probes = 6;
+}
+
+message AlertStreamRequest {
+    string filter_level = 1;  // "CRITICAL", "MEDIUM", "LOW", "ALL"
+}
+
+message Alert {
+    string alert_type = 1;
+    uint32 pid = 2;
+    string comm = 3;
+    string filename = 4;
+    double score = 5;
+    uint64 timestamp_ns = 6;
+    map<string, string> metadata = 7;
+}
+
+message PidRequest {
+    uint32 pid = 1;
+}
+
+message SslEventRequest {
+    uint32 max_events = 1;
+}
+
+message SslEvent {
+    uint32 pid = 1;
+    uint32 uid = 2;
+    uint64 timestamp_ns = 3;
+    bool is_write = 4;       // true = SSL_write, false = SSL_read
+    string comm = 5;
+    bytes plaintext_sample = 6;
+    uint32 data_len = 7;
+}
+
+message KillRequest {
+    uint32 pid = 1;
+    bool kill_tree = 2;
+}
+
+message KillResponse {
+    repeated uint32 killed_pids = 1;
+    uint32 failed_count = 2;
+    string message = 3;
+}
+
+message ProcessTree {
+    uint32 root_pid = 1;
+    repeated ProcessNode nodes = 2;
+}
+
+message ProcessNode {
+    uint32 pid = 1;
+    uint32 ppid = 2;
+    string name = 3;
+    string exe = 4;
+    repeated uint32 children = 5;
+}
+
+message CanaryPaths {
+    repeated string paths = 1;
+}

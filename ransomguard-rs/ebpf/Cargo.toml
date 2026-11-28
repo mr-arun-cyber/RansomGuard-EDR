@@ -1,0 +1,12 @@
+[package]
+name = "rg-ebpf"
+version = "4.0.0"
+edition = "2021"
+
+[dependencies]
+aya-ebpf = "0.2"
+rg-ebpf-common = { path = "common" }
+
+[features]
+default = ["user"]
+user = []
