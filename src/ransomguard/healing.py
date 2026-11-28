@@ -298,7 +298,11 @@ class IncidentReport:
 
         frows = ""
         for f in self.files[-20:]:
-            frows += f"<tr><td>{os.path.basename(f['filepath'])}</td><td>{f['entropy']:.2f}</td><td>{f['is_encrypted']}</td><td style='color:#ffa657'>{f.get('sha256','')[:16]}...</td></tr>\n"
+            _ent = f.get('entropy')
+            _ent = 0.0 if _ent is None else float(_ent)
+            _sha = f.get('sha256') or ''
+            _sha_disp = (_sha[:16] + '...') if _sha else 'N/A'
+            frows += f"<tr><td>{os.path.basename(f['filepath'])}</td><td>{_ent:.2f}</td><td>{f.get('is_encrypted', False)}</td><td style='color:#ffa657'>{_sha_disp}</td></tr>\n"
 
         prows = ""
         for p in self.processes[:10]:

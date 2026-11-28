@@ -183,6 +183,10 @@ class RansomGuardHandler(FileSystemEventHandler):
         self.high_entropy_files: List[str] = []
         self.integrity_violations: List[str] = []
         self.ransomware_ext_files: List[str] = []
+        # History captured at detection time (before kill) so reports
+        # stay populated even after the attacker process is gone.
+        self.detected_processes: List[Dict[str, Any]] = []
+        self.detected_file_evidence: List[Dict[str, Any]] = []
         self.backed_up_files: List[str] = []
 
         self.alert_triggered = False
@@ -905,6 +909,18 @@ class RansomGuardHandler(FileSystemEventHandler):
         found_pids = self._suspects_snapshot()
         self.suspicious_pids = {p for p in self.suspicious_pids if psutil.pid_exists(p)}
         self.suspicious_pids.update(found_pids)
+        _now = time.time()
+        for _pid in found_pids:
+            if any(d.get("pid") == _pid for d in self.detected_processes):
+                continue
+            try:
+                _info = ProcessDetector.get_process_info(_pid)
+            except Exception:
+                _info = {"pid": _pid, "name": "unknown", "cmdline": [], "exe": ""}
+            _info = dict(_info or {})
+            _info["pid"] = _pid
+            _info["captured_at"] = _now
+            self.detected_processes.append(_info)
         if self.suspicious_pids:
             self.scoring.set_signal("suspicious_process", True, {
                 "pids": sorted(list(self.suspicious_pids)),
@@ -977,6 +993,16 @@ class RansomGuardHandler(FileSystemEventHandler):
                 "score": a["score"],
             })
             self.suspicious_pids.add(a["pid"])
+            if not any(d.get("pid") == a["pid"] for d in self.detected_processes):
+                try:
+                    _info = ProcessDetector.get_process_info(a["pid"])
+                except Exception:
+                    _info = {"pid": a["pid"], "name": a.get("binary", "unknown"),
+                             "cmdline": [], "exe": a.get("binary", "")}
+                _info = dict(_info or {})
+                _info["pid"] = a["pid"]
+                _info["captured_at"] = time.time()
+                self.detected_processes.append(_info)
 
     def _scan_link_guard(self):
         if not self.link_guard:
@@ -1114,6 +1140,11 @@ class RansomGuardHandler(FileSystemEventHandler):
                             "entropy": 7.9,
                         })
                         self.high_entropy_files.append(src_path)
+                        if not any(d.get("file") == src_path for d in self.detected_file_evidence):
+                            self.detected_file_evidence.append({
+                                "file": src_path, "entropy": 7.9,
+                                "captured_at": time.time(),
+                            })
                     suspects = self._suspects_snapshot()
                     if not suspects:
                         suspects = ProcessDetector.get_suspicious_pids(self.config.target_directory, use_cache=False)
@@ -1215,6 +1246,12 @@ class RansomGuardHandler(FileSystemEventHandler):
                         "entropy": entropy_result["entropy"],
                     })
                     self.high_entropy_files.append(effective_path)
+                    if not any(d.get("file") == effective_path for d in self.detected_file_evidence):
+                        self.detected_file_evidence.append({
+                            "file": effective_path,
+                            "entropy": entropy_result["entropy"],
+                            "captured_at": time.time(),
+                        })
 
                 if entropy_result["ransomware_ext"]:
                     self.scoring.set_signal("known_extension", True, {
@@ -1395,6 +1432,20 @@ class RansomGuardHandler(FileSystemEventHandler):
         Returns list of confirmed-killed PIDs.
         """
         pids = [p for p in set(pids) if p and p > 1]
+        # Capture process identity as early as possible (before any kill) so
+        # reports stay populated even after the attacker is terminated.
+        _now = time.time()
+        for _pid in pids:
+            if any(d.get("pid") == _pid for d in self.detected_processes):
+                continue
+            try:
+                _info = ProcessDetector.get_process_info(_pid)
+            except Exception:
+                _info = {"pid": _pid, "name": "unknown", "cmdline": [], "exe": ""}
+            _info = dict(_info or {})
+            _info["pid"] = _pid
+            _info["captured_at"] = _now
+            self.detected_processes.append(_info)
         if not pids:
             return []
 
@@ -1456,6 +1507,11 @@ class RansomGuardHandler(FileSystemEventHandler):
         self._timeline_start_if_needed()
         self._timeline_mark("first_signal", once=True)
         self._timeline_mark("detect", once=True)
+
+        if filename and not any(d.get("file") == filename for d in self.detected_file_evidence):
+            self.detected_file_evidence.append({
+                "file": filename, "entropy": None, "captured_at": time.time(),
+            })
 
         suspects = set()
         if pid > 0:
@@ -1757,19 +1813,64 @@ class RansomGuardHandler(FileSystemEventHandler):
         for ts, etype, fpath in list(self.event_log):
             report.add_event(ts, etype, fpath)
 
+        # Processes: prefer detection-time snapshots so killed processes
+        # still appear; fall back to live lookup for anything still alive.
+        seen_pids = set()
+        for info in list(self.detected_processes):
+            if info.get("pid") in seen_pids:
+                continue
+            seen_pids.add(info.get("pid"))
+            report.add_process(info)
         for pid in self.suspicious_pids:
-            info = ProcessDetector.get_process_info(pid)
+            if pid in seen_pids:
+                continue
+            try:
+                info = ProcessDetector.get_process_info(pid)
+            except Exception:
+                continue
+            seen_pids.add(pid)
             report.add_process(info)
 
-        for pid in self.suspicious_pids:
-            net = NetworkDetector.analyze_pid_connections(pid)
-            if net["total"] > 0:
+        for pid in seen_pids:
+            try:
+                net = NetworkDetector.analyze_pid_connections(pid)
+            except Exception:
+                continue
+            if net.get("total", 0) > 0:
                 report.add_network(pid, net)
 
-        for fpath in self.high_entropy_files[-20:]:
+        # File evidence: prefer detection-time snapshots (entropy captured
+        # before kill); fall back to live analysis of surviving files.
+        seen_files = set()
+        for ev in list(self.detected_file_evidence)[-20:]:
+            fpath = ev.get("file")
+            if not fpath or fpath in seen_files:
+                continue
+            seen_files.add(fpath)
+            ea = {}
             if os.path.isfile(fpath):
+                try:
+                    ea = EntropyAnalyzer.analyze_file(fpath, self.config)
+                except Exception:
+                    ea = {}
+            if not ea:
+                ea = {"entropy": ev.get("entropy", 0.0),
+                      "is_encrypted": True, "sha256": None}
+            if ev.get("entropy") is not None:
+                ea["entropy"] = ev.get("entropy", ea.get("entropy", 0.0))
+            report.add_file_evidence(fpath, ea)
+
+        for fpath in self.high_entropy_files[-20:]:
+            if fpath in seen_files:
+                continue
+            if not os.path.isfile(fpath):
+                continue
+            seen_files.add(fpath)
+            try:
                 ea = EntropyAnalyzer.analyze_file(fpath, self.config)
-                report.add_file_evidence(fpath, ea)
+            except Exception:
+                continue
+            report.add_file_evidence(fpath, ea)
 
         report.scoring_total = self.scoring.total_score
         report.scoring_signals = self.scoring.active_signals
