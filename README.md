@@ -132,9 +132,9 @@ Screenshots of the live SOC dashboard, captured from the 5-tab TUI:
 A standalone Rust workspace (`ransomguard-rs/`) built on **aya 0.14** /
 **aya-ebpf 0.2** provides kernel-side telemetry:
 
-- 13 eBPF probes (`openat`, `write`, `execve`, `kill`, `ptrace`, SSL read, …).
+- 13 eBPF probes (`openat`, `write`, `read`, `execve`, `kill`, `ptrace`, SSL read, …).
 - Perf-buffer event ingestion in the userspace loader.
-- A `gRPC` service (default port `50051`) consumed by the Python TUI / clients.
+- A `gRPC` service (loopback-only, default `127.0.0.1:50051`) consumed by the Python TUI / clients.
 
 > This workspace is **experimental**; see [Honest Limitations](#honest-limitations).
 
@@ -175,7 +175,7 @@ can be disabled with `--no-ai`.
 
  Kernel path (root):
    fanotify FAN_OPEN_PERM gate ──► deny open + freeze PID
-   Rust eBPF (aya) ──► perf buffer ──► rg-loader ──► gRPC :50051 ──► TUI / clients
+   Rust eBPF (aya) ──► perf buffer ──► rg-loader ──► gRPC 127.0.0.1:50051 ──► TUI / clients
 ```
 
 | Component | Role |

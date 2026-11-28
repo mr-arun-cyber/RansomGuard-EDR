@@ -60,7 +60,7 @@ make loader   # or: cargo build --release
 
 # 3) Loader start pannu (root needed — eBPF attach panna)
 sudo ./target/release/rg-loader \
-  --grpc-listen 0.0.0.0:50051 \
+  --grpc-listen 127.0.0.1:50051 \
   --ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3
 ```
 
@@ -81,7 +81,8 @@ rg-loader [options]
 
 Options (default-a vechirunthalum irukum):
   --bpffs-path <PATH>     eBPF pin directory   (default: /sys/fs/bpf/ransomguard)
-  --grpc-listen <ADDR>    gRPC listen          (default: 0.0.0.0:50051)
+  --grpc-listen <ADDR>    gRPC listen          (default: 127.0.0.1:50051)
+  --allow-remote-grpc     Allow non-loopback bind (unsafe; tunnel/firewall only)
   --ssl-lib-path <PATH>   OpenSSL lib path      (default: none → TLS sniffing disabled)
   --disable-zdd1          Disable Isolation Forest (zdd1)
   --disable-zdd3          Disable Quarantine    (zdd3)
@@ -189,9 +190,9 @@ Output varuthal — eBPF object correct-a embedded. Illana ebpf build re-run pan
 > Details: `docs/PRODUCTION_READINESS_TANGLISH.md` (priority-wise gaps).
 > Notable:
 > - Runtime attach/events **not yet verified** (P1).
-> - `active_probes` = 7 vs TUI expects 8.
+> - `active_probes` now 8 (read probe added).
 > - `get_process_tree()` / `set_canary_paths()` UNIMPLEMENTED.
-> - ZDD-1 `write_after_read` logic INVERTED (to-fix).
+> - ZDD-1 `read_before_write` fixed (read probe + neutral fallback).
 > - ptrace/vm_readv broad SIGKILL risk (to-narrow).
 > - SSL sniffing uprobe sample stack-fix done, aana runtime test needed.
 

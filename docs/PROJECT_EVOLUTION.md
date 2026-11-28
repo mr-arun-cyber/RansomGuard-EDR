@@ -262,8 +262,8 @@ ransomguard-rs/
 
 | Component | Status |
 |-----------|--------|
-| rg-loader (Rust binary) | ✅ Compiles, runs, 7 kprobes attach |
-| gRPC server | ✅ Listens on 0.0.0.0:50051 |
+| rg-loader (Rust binary) | ✅ Compiles, runs, 8 kprobes attach |
+| gRPC server | ✅ Listens on 127.0.0.1:50051 (loopback only) |
 | Anti-tamper map | ✅ EDR PID registered |
 | C eBPF stub | ✅ 10 maps + 10 sections, works |
 | Rust eBPF (main.rs) | ❌ 57 aya-ebpf errors |

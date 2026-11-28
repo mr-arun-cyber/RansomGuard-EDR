@@ -65,7 +65,7 @@ bypass testing.
 
 | Gap | What to check | Suggested command/action |
 |---|---|---|
-| eBPF verifier pass aagudha | Program attach aagudha | `sudo ./target/release/rg-loader --grpc-listen 0.0.0.0:50051 --ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3` |
+| eBPF verifier pass aagudha | Program attach aagudha | `sudo ./target/release/rg-loader --grpc-listen 127.0.0.1:50051 --ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3` |
 | Perf events gRPC varudha | Write/open/openat/traffic/ssl events aaga | TUI: `python ransomguard_grpc_client.py` |
 | Deadlock risk | `block_in_place` + `rt.block_on` hang aagudha | Loader-la 30 min mutedle test, `top`-la CPU usage ku paaru |
 | cgroup_skb rule | quarantine cgroup-ah egress drop aagudha | `ping`/`curl` quarantine'd process-oda test pannu |
@@ -74,12 +74,12 @@ bypass testing.
 
 | Gap | Where | Suggestion |
 |---|---|---|
-| `active_probes` = 7, TUI expects 8 | `loader/src/main.rs` | Add missing probe entry (TUI: `ransomguard-grpc_client.py`) |
+| `active_probes` = 7, TUI expects 8 | `loader/src/main.rs` | ✅ Fixed — `read` probe added, now 8 |
 | Per-probe counters increment aagala | `dispatch_event` | Add increment in `dispatch_event` |
 | `get_process_tree()` UNIMPLEMENTED | RPC | Implement via `/proc/[pid]/stat` read |
 | `set_canary_paths()` UNIMPLEMENTED | RPC | Implement canary file write/read detection |
 | openat filename capture aagala | `ebpf/src/main.rs` `kprobe_sys_openat` | `bpf_probe_read_user_str_bytes` via arg(1) pointer |
-| ZDD-1 `write_after_read` **inverted** | `zdd1.rs:~163` | Fix condition logic |
+| ZDD-1 `read_before_write` always 0 | `zdd1.rs` | ✅ Fixed — read probe added; neutral fallback when read telemetry is missing |
 | ptrace/vm_readv broad `SIGKILL` | `ebpf/src/main.rs` | Narrow target: only cred-monitored PIDs; rate-limit; no-kill-mode flag |
 | SSL sniffing zero-copy | `ebpf/src/main.rs` | `SSL_read` buffer 16KB sample limit — confirm runtime |
 
@@ -111,7 +111,7 @@ bypass testing.
 | Area | Suggestion |
 |---|---|
 | **Bypass testing** | Try: eBPF program unload, cgroup escape, ptrace detach, fake creds policy_allow |
-| **False positive calibration** | ZDD-1 IsolationForest tuning (write_after_read 1st) |
+| **False positive calibration** | ZDD-1 IsolationForest tuning (read_before_write telemetry 1st) |
 | **Benchmarks** | Event loss-rate under load (`PerfEvent::Lost` counter + loaded CPU) |
 | **TTL/canary** | canary path → file write detection — verifu |
 
@@ -122,7 +122,7 @@ bypass testing.
 ```
 Week 1  ▸ P1 runtime verify + fix deadlock/hang + attach issues
 Week 2  ▸ P2 functional: active_probes, counters, process_tree, canary
-Week 3  ▸ P2: openat filename, ZDD-1 write_after_read fix, SIGKILL narrow
+Week 3  ▸ P2: openat filename, ZDD-1 read/write feature fix, SIGKILL narrow
 Week 4-5 ▸ P3 security: TLS/mTLS, UDS IPC, pin/tamper-detect
 Week 6   ▸ P3 persistence: systemd unit, watchdog, log integrity
 Week 7-8 ▸ P4: selftests + CI
@@ -142,7 +142,7 @@ cd "/home/romio/Desktop/My AI PROJECT/RansomGuard-EDR/ransomguard-rs" && make eb
 
 # 2) Run loader (root needed)
 sudo ./target/release/rg-loader \
-  --grpc-listen 0.0.0.0:50051 \
+  --grpc-listen 127.0.0.1:50051 \
   --ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3
 
 # 3) TUI

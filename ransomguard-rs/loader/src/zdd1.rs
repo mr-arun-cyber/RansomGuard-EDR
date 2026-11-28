@@ -12,7 +12,7 @@
 // SHORT path lengths through the forest → high anomaly score.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
@@ -55,20 +55,34 @@ impl Default for IsolationForestConfig {
 
 /// Compact feature vector fed into the Isolation Forest.
 /// All fields are normalized to [0.0, 1.0] for consistent split behaviour.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct SyscallFeatures {
     /// Fraction of `write` / total syscalls in window (higher = suspicious)
     pub write_open_ratio: f64,
     /// Burstiness: max(syscalls_per_100ms) / mean(syscalls_per_100ms)
     pub burst_coefficient: f64,
-    /// Number of distinct files opened
+    /// Fraction of `open`/`openat` syscalls (file fan-out proxy)
     pub distinct_files: f64,
-    /// Normalized count of `rename` + `ftruncate` calls
+    /// Normalized count of `rename` + `truncate`/`ftruncate` calls
     pub destructive_ops: f64,
     /// Inter-arrival time coefficient of variation (std/mean)
     pub arrival_cv: f64,
-    /// Fraction of syscalls that are `read` before `write` (low = sus)
+    /// Fraction of writes preceded by a read (low = suspicious; 0.5 = unknown)
     pub read_before_write: f64,
+}
+
+impl Default for SyscallFeatures {
+    fn default() -> Self {
+        Self {
+            write_open_ratio: 0.0,
+            burst_coefficient: 0.0,
+            distinct_files: 0.0,
+            destructive_ops: 0.0,
+            arrival_cv: 0.0,
+            // Neutral: too little data, or no read telemetry available.
+            read_before_write: 0.5,
+        }
+    }
 }
 
 impl SyscallFeatures {
@@ -127,13 +141,13 @@ impl PidRing {
             return SyscallFeatures::default();
         }
 
+        let mut read_count = 0u64;
         let mut write_count = 0u64;
         let mut open_count = 0u64;
         let mut rename_count = 0u64;
         let mut ftruncate_count = 0u64;
         let mut write_after_read = 0u64;
         let mut pending_read = false;
-        let files: HashSet<i64> = HashSet::new();
 
         // Time-based features
         let mut iats = Vec::with_capacity(n.saturating_sub(1));
@@ -149,19 +163,23 @@ impl PidRing {
         for rec in &self.events {
             // x86_64 syscall numbers
             match rec.sys_nr {
-                0 => pending_read = true,  // read
+                0 => {
+                    // read
+                    read_count += 1;
+                    pending_read = true;
+                }
                 1 => {
                     // write
                     write_count += 1;
                     if pending_read {
-                        write_after_read += 1; // write that follows a read
+                        // This write is preceded by a read (read-before-write).
+                        write_after_read += 1;
                         pending_read = false;
                     }
                 }
-                2 => { open_count += 1; }        // open
-                257 => { open_count += 1; }      // openat
-                82 => { rename_count += 1; }     // rename
-                83 => { ftruncate_count += 1; }  // ftruncate
+                2 | 257 => { open_count += 1; }        // open / openat
+                82 | 264 => { rename_count += 1; }     // rename / renameat
+                76 | 77 => { ftruncate_count += 1; }   // truncate / ftruncate
                 _ => {}
             }
         }
@@ -187,11 +205,20 @@ impl PidRing {
         } else { 0.0 };
 
         let destructive = (rename_count + ftruncate_count) as f64 / total.min(100.0);
-        let distinct = (files.len() as f64) / n.max(1) as f64;
+        // `SyscallRecord` carries no fd/path, so distinct-file counting is
+        // approximated by open/openat frequency.
+        let distinct = open_count as f64 / total.max(1.0);
 
-        let rbw = if write_count > 0 {
+        // Fraction of writes preceded by a read.
+        // - No writes -> neutral (nothing to judge).
+        // - No reads  -> neutral: either the process never reads or read
+        //   telemetry is unavailable. Returning 0.0 here would flag every
+        //   write-only process as ransomware (the previous false-positive bug).
+        let rbw = if write_count == 0 || read_count == 0 {
+            0.5
+        } else {
             (write_after_read as f64 / write_count as f64).min(1.0)
-        } else { 0.5 }; // neutral if no writes
+        };
 
         SyscallFeatures {
             write_open_ratio: wor.min(10.0) / 10.0,
@@ -507,5 +534,64 @@ impl Zdd1Supervisor {
 
     pub fn is_trained(&self) -> bool {
         self.forest.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rec(sys_nr: i64, ts: u64) -> SyscallRecord {
+        SyscallRecord { sys_nr, timestamp_ms: ts, ret: 0 }
+    }
+
+    fn ring_with(seq: &[i64]) -> PidRing {
+        let mut ring = PidRing::new(1, "test".into(), 1024);
+        for (i, &nr) in seq.iter().enumerate() {
+            ring.push(rec(nr, i as u64), 1024);
+        }
+        ring
+    }
+
+    #[test]
+    fn write_only_without_read_telemetry_is_neutral() {
+        let mut seq = vec![257];
+        seq.extend(std::iter::repeat(1).take(12));
+        let f = ring_with(&seq).extract_features();
+        assert_eq!(f.read_before_write, 0.5);
+    }
+
+    #[test]
+    fn read_before_write_is_high() {
+        let mut seq = vec![257];
+        for _ in 0..10 {
+            seq.push(0);
+            seq.push(1);
+        }
+        let f = ring_with(&seq).extract_features();
+        assert!(f.read_before_write > 0.9, "rbw={}", f.read_before_write);
+    }
+
+    #[test]
+    fn ftruncate_and_rename_are_destructive() {
+        let mut seq = vec![257, 1, 1, 1, 1, 77, 77, 82, 82];
+        seq.extend(std::iter::repeat(1).take(3));
+        let f = ring_with(&seq).extract_features();
+        assert!(f.destructive_ops > 0.0, "destructive={}", f.destructive_ops);
+    }
+
+    #[test]
+    fn mkdir_is_not_counted_as_ftruncate() {
+        let mut seq = vec![257];
+        seq.extend(std::iter::repeat(83).take(10));
+        seq.extend(std::iter::repeat(1).take(2));
+        let f = ring_with(&seq).extract_features();
+        assert_eq!(f.destructive_ops, 0.0);
+    }
+
+    #[test]
+    fn short_window_is_neutral() {
+        let f = ring_with(&[1, 1, 1]).extract_features();
+        assert_eq!(f.read_before_write, 0.5);
     }
 }

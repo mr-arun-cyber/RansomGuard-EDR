@@ -20,6 +20,16 @@ pub struct WriteEvent {
 }
 
 #[repr(C)]
+pub struct ReadEvent {
+    pub pid: u32,
+    pub uid: u32,
+    pub fd: u32,
+    pub count: u64,
+    pub timestamp_ns: u64,
+    pub comm: [u8; 16],
+}
+
+#[repr(C)]
 pub struct ExecveEvent {
     pub pid: u32,
     pub ppid: u32,

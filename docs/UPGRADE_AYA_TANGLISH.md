@@ -282,7 +282,7 @@ cd ransomguard-rs && cargo build --release
 
 # 3. Optional: run (needs root for eBPF + cgroup fs path)
 sudo ./target/release/rg-loader \
-  --grpc-listen 0.0.0.0:50051 \
+  --grpc-listen 127.0.0.1:50051 \
   --ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3
 ```
 
@@ -316,11 +316,12 @@ sudo ./target/release/rg-loader \
   `zdd3.rs` (`PermissionsExt`, `error` import, `bpf_prog_fd` never read),
   `zdd4.rs` (`error` import), `zdd1.rs` (`read_count` unused, `max_depth`/sample_size
   dead fields, `Zdd1State`/`Zdd3State`/`Zdd4State` never constructed).
-- `get_stats()` `active_probes` returns 7 — TUI expects 8.
+- `get_stats()` `active_probes` now returns 8 (read probe added).
 - Per-probe counters never increment in `dispatch_event`.
 - `get_process_tree()` / `set_canary_paths()` still UNIMPLEMENTED.
 - openat filename never captured in eBPF (filename_len=0 always).
-- ZDD-1 `write_after_read` logic inverted (~zdd1.rs:163).
+- ZDD-1 `read_before_write` fixed: read probe added, neutral fallback when
+  read telemetry is missing, and correct `truncate`/`ftruncate` syscall numbers.
 - `block_in_place` + `rt.block_on` potential deadlock in loader threads.
 - Next plan per CORE_MIGRATION.md: Section 1.2 ringbuf migration
   (`PerfEventArray` → `RingBuf`), then Algorithms/IPC, Security, SIEM/logging.

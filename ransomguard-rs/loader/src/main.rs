@@ -67,6 +67,17 @@ struct WriteEvent {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
+struct ReadEvent {
+    pid: u32,
+    uid: u32,
+    fd: u32,
+    count: u64,
+    timestamp_ns: u64,
+    comm: [u8; 16],
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
 struct KillEvent {
     source_pid: u32,
     target_pid: u32,
@@ -113,8 +124,12 @@ fn ts_ns_to_ms(ts_ns: u64) -> u64 { ts_ns / 1_000_000 }
 struct Cli {
     #[arg(long, default_value = "/sys/fs/bpf/ransomguard")]
     bpffs_path: String,
-    #[arg(long, default_value = "0.0.0.0:50051")]
+    #[arg(long, default_value = "127.0.0.1:50051")]
     grpc_listen: String,
+    /// Allow binding the unauthenticated gRPC service to a non-loopback
+    /// address. Only use this behind a trusted tunnel/firewall.
+    #[arg(long, default_value = "false")]
+    allow_remote_grpc: bool,
     #[arg(long)]
     ssl_lib_path: Option<String>,
     #[arg(long, default_value = "false")]
@@ -159,7 +174,7 @@ impl EdrService for Arc<AppState> {
             edr_pid: self.edr_pid,
             ebpf_loaded: true,
             active_probes: vec![
-                "openat".into(), "write".into(), "execve".into(),
+                "openat".into(), "write".into(), "read".into(), "execve".into(),
                 "tcp_connect".into(), "kill_protect".into(),
                 "cgroup_skb_egress".into(), "cred_monitor".into(),
             ],
@@ -306,6 +321,22 @@ fn dispatch_event(state: &Arc<AppState>, map_name: &str, data: &[u8]) {
                 });
             }
         }
+        "READ_EVENTS" => {
+            if data.len() < std::mem::size_of::<ReadEvent>() { return; }
+            let event: ReadEvent = unsafe { std::ptr::read(data.as_ptr() as *const ReadEvent) };
+            let pid = event.pid;
+            let comm = comm_to_string(&event.comm);
+            let ts_ms = ts_ns_to_ms(event.timestamp_ns);
+            if let Some(ref z1) = state.zdd1 {
+                tokio::task::block_in_place(|| {
+                    let rt = tokio::runtime::Handle::current();
+                    rt.block_on(async {
+                        let mut z1 = z1.lock().await;
+                        z1.feed_syscall(pid, comm, SyscallRecord { sys_nr: 0, timestamp_ms: ts_ms, ret: event.count as i64 });
+                    });
+                });
+            }
+        }
         "KILL_EVENTS" => {
             if data.len() < std::mem::size_of::<KillEvent>() { return; }
             let event: KillEvent = unsafe { std::ptr::read(data.as_ptr() as *const KillEvent) };
@@ -441,6 +472,7 @@ fn load_ebpf_programs(cli: &Cli) -> Result<Ebpf> {
     let kprobes = [
         ("kprobe_sys_openat", "__x64_sys_openat2"),
         ("kprobe_sys_write", "__x64_sys_write"),
+        ("kprobe_sys_read", "__x64_sys_read"),
         ("kprobe_sys_execve", "__x64_sys_execve"),
         ("kprobe_tcp_v4_connect", "tcp_v4_connect"),
         ("kprobe_sys_kill", "__x64_sys_kill"),
@@ -506,6 +538,7 @@ async fn main() -> Result<()> {
     let perf_map_names: &[&str] = &[
         "OPENAT_EVENTS",
         "WRITE_EVENTS",
+        "READ_EVENTS",
         "KILL_EVENTS",
         "SSL_EVENTS",
         "CRED_ACCESS_EVENTS",
@@ -659,7 +692,17 @@ async fn main() -> Result<()> {
     });
 
     // ── gRPC server ──────────────────────────────────────────────────────
-    let addr = cli.grpc_listen.parse()?;
+    let addr: std::net::SocketAddr = cli.grpc_listen.parse()?;
+    // The gRPC service has no authentication. Refuse to expose it beyond
+    // loopback unless the operator explicitly opts in.
+    if !addr.ip().is_loopback() && !cli.allow_remote_grpc {
+        anyhow::bail!(
+            "Refusing to bind unauthenticated gRPC to non-loopback address {}. \
+             Use 127.0.0.1:50051 (default) or pass --allow-remote-grpc only \
+             behind a trusted tunnel/firewall.",
+            addr
+        );
+    }
     info!("RansomGuard v4.0 loader listening on {}", addr);
     Server::builder()
         .add_service(EdrServiceServer::new(state))

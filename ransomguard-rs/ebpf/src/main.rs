@@ -21,6 +21,9 @@ pub static OPENAT_EVENTS: PerfEventArray<OpenatEvent> = PerfEventArray::new(0);
 pub static WRITE_EVENTS: PerfEventArray<WriteEvent> = PerfEventArray::new(0);
 
 #[map]
+pub static READ_EVENTS: PerfEventArray<ReadEvent> = PerfEventArray::new(0);
+
+#[map]
 pub static EXEC_EVENTS: PerfEventArray<ExecveEvent> = PerfEventArray::new(0);
 
 #[map]
@@ -115,6 +118,20 @@ pub fn kprobe_sys_write(ctx: ProbeContext) -> u32 {
         comm: ctx.command().map(comm_buf).unwrap_or([0u8; 16]),
     };
     WRITE_EVENTS.output(&ctx, &event, 0);
+    0
+}
+
+#[kprobe]
+pub fn kprobe_sys_read(ctx: ProbeContext) -> u32 {
+    let event = ReadEvent {
+        pid: ctx.tgid(),
+        uid: ctx.uid(),
+        fd: ctx.arg(0).unwrap_or(0),
+        count: ctx.arg(2).unwrap_or(0),
+        timestamp_ns: now_boot_ns(),
+        comm: ctx.command().map(comm_buf).unwrap_or([0u8; 16]),
+    };
+    READ_EVENTS.output(&ctx, &event, 0);
     0
 }
 

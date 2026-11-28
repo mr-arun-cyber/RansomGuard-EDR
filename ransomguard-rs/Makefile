@@ -39,7 +39,7 @@ proto:
 
 run: all
 	sudo ./loader/target/release/rg-loader \
-		--grpc-listen 0.0.0.0:50051 \
+		--grpc-listen 127.0.0.1:50051 \
 		--ssl-lib-path /usr/lib/x86_64-linux-gnu/libssl.so.3
 
 run-tui:
