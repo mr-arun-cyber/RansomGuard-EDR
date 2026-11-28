@@ -1872,12 +1872,22 @@ class RansomGuardHandler(FileSystemEventHandler):
                 continue
             report.add_file_evidence(fpath, ea)
 
-        report.scoring_total = self.scoring.total_score
-        report.scoring_signals = self.scoring.active_signals
+        # Aggregate signals from alert history so MITRE mapping and report
+        # stay populated even after per-event signals have decayed.
+        _hist_signals = set()
+        for _ar in list(self.alert_history):
+            for _sig in (_ar.get("signals") or []):
+                _hist_signals.add(_sig)
+        _hist_signals |= set(self.scoring.active_signals)
+        if not _hist_signals and self.alert_history:
+            for _ar in list(self.alert_history):
+                _hist_signals |= set((_ar.get("details") or {}).keys())
+        report.scoring_total = max(self.scoring.total_score,
+                                  max((a.get("score", 0.0) for a in self.alert_history), default=0.0))
+        report.scoring_signals = sorted(_hist_signals)
         report.backups = self.backed_up_files[-20:]
 
-        signals = self.scoring.active_signals
-        report.signals_to_attack(signals)
+        report.signals_to_attack(report.scoring_signals)
 
         return report
 
