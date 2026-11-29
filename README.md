@@ -415,13 +415,13 @@ honestly, including the cases where it cannot guarantee protection.
   before the second file in tested runs, but results are indicative, not a
   guarantee.
 - **Test coverage is partial.** The `pytest` suite exercises prevention logic,
-  non-blocking ingest, findings-chain integrity, entropy edge cases, backup
-  robustness, and CLI validation, but it does **not** cover every module (the
-  TUI, hardware guard, and gRPC client are untested). There are no end-to-end
-  kernel tests in CI because `fanotify` / eBPF attach requires `CAP_SYS_ADMIN`.
-- **CI does not exercise the kernel path.** GitHub Actions runs `pytest` and
-  `cargo test` on unprivileged runners; `./run.sh protect` and live eBPF attach
-  must be verified manually on a real host.
+  non-blocking ingest, findings-chain integrity, backup robustness, `fanotify`
+  privilege-loss degradation, and `--delay` CLI validation, but it does **not**
+  cover every module (the TUI, hardware guard, and gRPC client are untested).
+- **No CI/CD pipeline yet.** Automated build/test runs are not wired up: there
+  is no GitHub Actions workflow, so `pytest` and `cargo test` must be run
+  manually. There are also no end-to-end kernel tests, because `fanotify` /
+  eBPF attach requires `CAP_SYS_ADMIN`, which unprivileged CI runners lack.
 - **Not production-hardened.** The project targets academic evaluation and
   authorized lab environments.
 
@@ -457,7 +457,7 @@ RansomGuard-EDR/
 │   ├── prevention_test.py      # End-to-end prevention grader
 │   ├── evaluate.py             # Decoy-attack evaluation suite
 │   └── simulate_attack.py      # Ransomware attack simulator
-├── tests/                      # pytest suite (24 tests)
+├── tests/                      # pytest suite (23 tests)
 ├── ransomguard-rs/
 │   ├── ebpf/                   # Kernel-side eBPF programs (Rust)
 │   ├── loader/                 # Userspace loader + gRPC server
@@ -476,11 +476,11 @@ PYTHONPATH=src python3 -m pytest -q
 ```
 
 The suite covers prevention logic, non-blocking ingest, findings-chain
-integrity, entropy threshold edge cases, backup robustness, `fanotify`
-privilege-loss degradation, and `--delay` CLI validation (**24 tests**).
+integrity, backup robustness, `fanotify` privilege-loss degradation, and
+`--delay` CLI validation (**23 tests**).
 
-CI (`.github/workflows/ci.yml`) runs the Python suite on 3.10–3.12 plus
-`cargo test` for the Rust loader on every push and pull request.
+No CI/CD is configured yet — run the suite manually with the command above.
+See [Honest Limitations](#honest-limitations) for the testing gaps.
 
 ---
 
