@@ -30,11 +30,12 @@ triage.
 6. [Installation](#installation)
 7. [Usage](#usage)
 8. [CLI Reference](#cli-reference)
-9. [Honest Limitations](#honest-limitations)
-10. [Project Structure](#project-structure)
-11. [Testing](#testing)
-12. [Responsible Use](#responsible-use)
-13. [License](#license)
+9. [Performance & Latency](#performance--latency)
+10. [Honest Limitations](#honest-limitations)
+11. [Project Structure](#project-structure)
+12. [Testing](#testing)
+13. [Responsible Use](#responsible-use)
+14. [License](#license)
 
 ---
 
@@ -369,6 +370,27 @@ PYTHONPATH=src python3 src/ransomguard/core.py --dir /path/to/watch [options]
 
 ---
 
+## Performance & Latency
+
+Detection-to-containment latency depends on which data path is active. The table
+below summarises the typical, order-of-magnitude figures observed on a
+single-core Kali VM; treat them as indicative, not guarantees.
+
+| Mode | Data path | Detect → contain | First-write protection |
+|------|-----------|------------------|------------------------|
+| **Userland** (default) | `inotify` + watchdog | **~200–500 ms** | No (first file may be written) |
+| **Kernel** (`./run.sh protect`) | `fanotify` `FAN_OPEN_PERM` + eBPF | **< 100 ms** | Yes (open denied at syscall) |
+
+- In **userland** mode the responder reacts to the *second* file onward and heals
+  the first from backup; latency is dominated by `inotify` delivery plus the
+  `/proc` suspect scan.
+- In **kernel** mode the open is denied *before* the write lands, so containment
+  is bounded by kernel event delivery and is typically well under 100 ms.
+- Adding `--delay` to the attack simulator (e.g. `--delay 0.5`) widens the window
+  so the detect → contain → kill chain can be observed mid-attack.
+
+---
+
 ## Honest Limitations
 
 RansomGuard is an educational / research project. Its behaviour is documented
@@ -392,6 +414,14 @@ honestly, including the cases where it cannot guarantee protection.
   single-core VM the containment window widens. Containment always completes
   before the second file in tested runs, but results are indicative, not a
   guarantee.
+- **Test coverage is partial.** The `pytest` suite exercises prevention logic,
+  non-blocking ingest, findings-chain integrity, entropy edge cases, backup
+  robustness, and CLI validation, but it does **not** cover every module (the
+  TUI, hardware guard, and gRPC client are untested). There are no end-to-end
+  kernel tests in CI because `fanotify` / eBPF attach requires `CAP_SYS_ADMIN`.
+- **CI does not exercise the kernel path.** GitHub Actions runs `pytest` and
+  `cargo test` on unprivileged runners; `./run.sh protect` and live eBPF attach
+  must be verified manually on a real host.
 - **Not production-hardened.** The project targets academic evaluation and
   authorized lab environments.
 
@@ -427,7 +457,7 @@ RansomGuard-EDR/
 │   ├── prevention_test.py      # End-to-end prevention grader
 │   ├── evaluate.py             # Decoy-attack evaluation suite
 │   └── simulate_attack.py      # Ransomware attack simulator
-├── tests/                      # pytest suite (19 tests)
+├── tests/                      # pytest suite (24 tests)
 ├── ransomguard-rs/
 │   ├── ebpf/                   # Kernel-side eBPF programs (Rust)
 │   ├── loader/                 # Userspace loader + gRPC server
@@ -445,8 +475,12 @@ RansomGuard-EDR/
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-The suite covers prevention logic, non-blocking ingest, and findings-chain
-integrity (19 tests).
+The suite covers prevention logic, non-blocking ingest, findings-chain
+integrity, entropy threshold edge cases, backup robustness, `fanotify`
+privilege-loss degradation, and `--delay` CLI validation (**24 tests**).
+
+CI (`.github/workflows/ci.yml`) runs the Python suite on 3.10–3.12 plus
+`cargo test` for the Rust loader on every push and pull request.
 
 ---
 

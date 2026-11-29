@@ -114,6 +114,17 @@ def normal_activity(target: str):
     print("[+] Normal activity done. EDR correctly remained SAFE (No false alarms).\n")
 
 
+def _non_negative_float(value: str) -> float:
+    """argparse type: reject negative numbers (used for --delay)."""
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(f"invalid float value: {value!r}")
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("value must be >= 0")
+    return parsed
+
+
 def main():
     parser = argparse.ArgumentParser(description="RansomGuard Attack Simulator")
     parser.add_argument("--type", "-t", default="rapid",
@@ -123,7 +134,7 @@ def main():
     parser.add_argument("--hold", type=float, default=8.0,
                         help="Keep the attacker process alive N seconds after writing "
                              "so the EDR has a live target to neutralize (0 = disable)")
-    parser.add_argument("--delay", "-D", type=float, default=0.1,
+    parser.add_argument("--delay", "-D", type=_non_negative_float, default=0.1,
                         help="Sleep N seconds between each encrypted file so the EDR "
                              "has time to detect and neutralize mid-attack (default 0.1)")
     args = parser.parse_args()

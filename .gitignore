@@ -22,6 +22,7 @@ ransomguard_backups/
 # Local dev leftovers / nested duplicate copy
 patch.py
 PROJECT/
+archive/
 
 # Rust build artifacts
 ransomguard-rs/target/
